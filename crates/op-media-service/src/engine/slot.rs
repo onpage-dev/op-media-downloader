@@ -272,11 +272,14 @@ impl Slot {
         }
     }
 
-    /// «Interruzione» stays until the job ends
+    /// «Interruzione» stays until the job ends, and never comes after it
     pub fn set_phase(self: &Arc<Self>, phase: JobPhase) {
         {
             let mut view = self.view.lock();
             if view.runtime.phase == JobPhase::Stopping && phase != JobPhase::Idle {
+                return;
+            }
+            if phase == JobPhase::Stopping && view.runtime.job.is_none() {
                 return;
             }
             view.runtime.phase = phase;

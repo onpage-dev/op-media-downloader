@@ -348,8 +348,9 @@ impl MediaService {
         if job.stopped() {
             return;
         }
-        job.stop();
+        // Before the signal: the job may end at once
         slot.set_phase(JobPhase::Stopping);
+        job.stop();
     }
 
     /// The project was removed or its token/folder changed: nothing more is

@@ -342,6 +342,16 @@ async fn stop_ends_quickly_and_leaves_nothing_half_written() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stop_that_comes_as_the_job_ends_leaves_the_project_idle() {
+    let h = Harness::new(3, 0).await;
+    let folder = h.folder("Tardi");
+    h.run(|s| s.download(h.project(&folder))).await;
+    // The job ended between the stop's look at it and the phase it shows
+    h.service.engine.existing_slot("p1").unwrap().set_phase(JobPhase::Stopping);
+    assert_eq!(h.last_state().phase, JobPhase::Idle);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn failures_are_listed_and_retry_fixes_them() {
     let h = Harness::new(5, 0).await;
     let folder = h.folder("Falliti");
