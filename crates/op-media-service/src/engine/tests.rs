@@ -100,7 +100,7 @@ impl Harness {
         }
     }
 
-    /// Starts a job and waits for its result
+    /// Starts or stops a job and waits for its result: `start` makes the call, or a quick result is missed
     pub(super) async fn run(&self, start: impl FnOnce(&MediaService)) -> SyncResult {
         let before = self.results.lock().len();
         start(&self.service);
@@ -323,8 +323,7 @@ async fn stop_ends_quickly_and_leaves_nothing_half_written() {
     })
     .await;
     let asked = std::time::Instant::now();
-    h.service.stop("p1");
-    let stopped = h.run(|_| {}).await;
+    let stopped = h.run(|s| s.stop("p1")).await;
     assert_eq!(stopped.outcome, SyncOutcome::Stopped, "{stopped:?}");
     assert!(asked.elapsed() < Duration::from_millis(900), "before the idle timeout: {:?}", asked.elapsed());
     let phases: Vec<JobPhase> = h.events.lock()[before..]
