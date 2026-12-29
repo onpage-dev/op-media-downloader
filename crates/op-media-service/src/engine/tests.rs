@@ -100,7 +100,7 @@ impl Harness {
         }
     }
 
-    /// Starts a job and waits for its result
+    /// Starts or stops a job and waits for its result: `start` makes the call, or a quick result is missed
     pub(super) async fn run(&self, start: impl FnOnce(&MediaService)) -> SyncResult {
         let before = self.results.lock().len();
         start(&self.service);
@@ -323,8 +323,7 @@ async fn stop_ends_quickly_and_leaves_nothing_half_written() {
     })
     .await;
     let asked = std::time::Instant::now();
-    h.service.stop("p1");
-    let stopped = h.run(|_| {}).await;
+    let stopped = h.run(|s| s.stop("p1")).await;
     assert_eq!(stopped.outcome, SyncOutcome::Stopped, "{stopped:?}");
     assert!(asked.elapsed() < Duration::from_millis(900), "before the idle timeout: {:?}", asked.elapsed());
     let phases: Vec<JobPhase> = h.events.lock()[before..]
@@ -340,6 +339,16 @@ async fn stop_ends_quickly_and_leaves_nothing_half_written() {
     assert!(list_dir(&folder).iter().all(|n| !n.starts_with(".opmd-")));
     // What is left is the plan of the next «Scarica»
     assert_eq!(h.last_state().plan.unwrap().to_download_names, h.remote_names().len() as u64);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stop_that_comes_as_the_job_ends_leaves_the_project_idle() {
+    let h = Harness::new(3, 0).await;
+    let folder = h.folder("Tardi");
+    h.run(|s| s.download(h.project(&folder))).await;
+    // The job ended between the stop's look at it and the phase it shows
+    h.service.engine.existing_slot("p1").unwrap().set_phase(JobPhase::Stopping);
+    assert_eq!(h.last_state().phase, JobPhase::Idle);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
